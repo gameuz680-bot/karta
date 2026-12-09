@@ -89,7 +89,7 @@ const base={
  'Схема (OSM)':mk('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}),
  'Схема (OSM DE)':mk('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}),
  'Спутник':mk('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri'})};
-const order=['Схема (CARTO)','Схема (Esri)','Схема (OSM DE)','Схема (OSM)'];let cur=0;
+const order=['Схема (OSM)','Схема (Esri)','Схема (OSM DE)','Схема (CARTO)'];let cur=0;
 function useBase(i){Object.values(base).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});cur=i;const l=base[order[i]];let ok=0,bad=0;
   l.on('tileload',()=>{ok++;$('tilemsg').style.display='none'});
   l.on('tileerror',()=>{bad++;if(ok===0&&bad>=6&&cur<order.length-1){$('tilemsg').style.display='block';$('tilemsg').textContent='Подложка «'+order[cur]+'» не загрузилась, пробую другую…';useBase(cur+1)}else if(ok===0&&bad>=6){$('tilemsg').style.display='block';$('tilemsg').textContent='Подложка карты не загружается: откройте файл в обычном браузере (Chrome, Safari) с интернетом, а не во встроенном просмотре.'}});
