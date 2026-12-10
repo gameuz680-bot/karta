@@ -267,7 +267,7 @@ function renderAll(fit){gAll.clearLayers();const V=DATA.variants[state.v];const 
 
 const AGS=['Вериго','Сиймо','Фокус','Centris','Колибри'];
 const gSoon=L.layerGroup();let CH={};let dbc=null;
-let SV='centris10';try{CH=JSON.parse(sessionStorage.getItem('soon_choices')||'{}')}catch(e){CH={}}
+let SV='centris10';try{localStorage.removeItem('soon_choices')}catch(e){}try{CH=JSON.parse(sessionStorage.getItem('soon_choices')||'{}')}catch(e){CH={}}
 const MI={};DATA.markets.forEach((m,i)=>{MI[m.c]=i});
 function sugOf(o){const i=MI[o.sugcode];return (i!==undefined&&DATA.variants[SV].assign[i])||o.sug}
 function buildSV(){const b=$('svseg');b.innerHTML='';[['centris10','Вариант 1: Centris 10'],['full','Вариант 2: 4 агентства']].forEach(([k,t])=>{const x=document.createElement('button');x.textContent=t;x.className=SV===k?'on':'';x.onclick=()=>{SV=k;buildSV();renderSoon(false)};b.appendChild(x)});$('svname').textContent=SV==='full'?'вариант 2':'вариант 1'}
