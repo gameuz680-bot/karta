@@ -51,13 +51,14 @@ select{width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:
 <div id="alist" style="max-height:260px;overflow:auto;margin-top:6px;font-size:12px"></div>
 </div>
 <div id="soonview" style="display:none">
+<h2 style="margin-top:4px">Подсказка по распределению</h2><div class="seg" id="svseg" style="margin-bottom:6px"></div>
 <div class="note" id="scnt"></div>
 <label><input type="checkbox" id="onlyconf"> Только с подтверждённой датой (зелёная ячейка)</label>
 <label><input type="checkbox" id="onlypick"> Только без выбранного агентства</label>
 <label><input type="checkbox" id="codes3"> Подписи с кодом SAP</label>
 <label><input type="checkbox" id="zones3" checked> Районы агентств (на данный момент)</label>
 <div id="zleg" class="note"></div>
-<div class="note">Выберите агентство, которое будет обслуживать маркет после открытия. Агентство-оформитель из дашборда показано серым — это другое. Подсказка — по ближайшему маркету из нашего распределения (вариант 2). Выбор сохраняется автоматически<span id="savemode"></span>.</div>
+<div class="note">Выберите агентство, которое будет обслуживать маркет после открытия. Агентство-оформитель из дашборда показано серым — это другое. Подсказка — по ближайшему маркету из нашего распределения (<span id="svname"></span>). Выбор сохраняется, пока страница открыта; после закрытия карта откроется в исходном виде — перед закрытием нажмите «Скопировать выбор текстом».</div>
 <button class="tg" id="copych" style="width:100%;margin:6px 0">Скопировать выбор текстом</button>
 <div id="slist" style="max-height:52vh;overflow:auto;font-size:12px"></div>
 </div>
@@ -266,17 +267,20 @@ function renderAll(fit){gAll.clearLayers();const V=DATA.variants[state.v];const 
 
 const AGS=['Вериго','Сиймо','Фокус','Centris','Колибри'];
 const gSoon=L.layerGroup();let CH={};let dbc=null;
-try{CH=JSON.parse(localStorage.getItem('soon_choices')||'{}')}catch(e){CH={}}
-function saveLocal(){try{localStorage.setItem('soon_choices',JSON.stringify(CH))}catch(e){}}
+let SV='centris10';try{CH=JSON.parse(sessionStorage.getItem('soon_choices')||'{}')}catch(e){CH={}}
+const MI={};DATA.markets.forEach((m,i)=>{MI[m.c]=i});
+function sugOf(o){const i=MI[o.sugcode];return (i!==undefined&&DATA.variants[SV].assign[i])||o.sug}
+function buildSV(){const b=$('svseg');b.innerHTML='';[['centris10','Вариант 1: Centris 10'],['full','Вариант 2: 4 агентства']].forEach(([k,t])=>{const x=document.createElement('button');x.textContent=t;x.className=SV===k?'on':'';x.onclick=()=>{SV=k;buildSV();renderSoon(false)};b.appendChild(x)});$('svname').textContent=SV==='full'?'вариант 2':'вариант 1'}
+function saveLocal(){try{sessionStorage.setItem('soon_choices',JSON.stringify(CH))}catch(e){}}
 async function pick(code,ag){if(ag)CH[code]=ag;else delete CH[code];saveLocal();
-  if(dbc){try{ag?await dbc.doc(code).set({agency:ag,t:Date.now()}):await dbc.doc(code).delete()}catch(e){}}
+  
   renderSoon(false)}
 function fmtDate(s){const p=s.split('-');return p[2]+'.'+p[1]+'.'+p[0]}
 function soonFilt(){return DATA.up.filter(o=>(!$('onlyconf').checked||o.conf)&&(!$('onlypick').checked||!CH[o.c])).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
 function inPoly(la,lo,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>lo)!==(b[1]>lo))&&(la<(b[0]-a[0])*(lo-a[1])/(b[1]-a[1])+a[0]))c=!c}return c}
-function zoneOf(o){const V=DATA.variants.full;for(const ag of V.agents){for(const poly of (V.zones[ag]||[])){if(inPoly(o.la,o.lo,poly))return ag}}return (o.sugkm<=15&&o.sug)?o.sug:''}
+function zoneOf(o){const V=DATA.variants[SV];for(const ag of V.agents){for(const poly of (V.zones[ag]||[])){if(inPoly(o.la,o.lo,poly))return ag}}const sg=sugOf(o);return (o.sugkm<=15&&sg)?sg:''}
 function renderSoon(fit){gSoon.clearLayers();const list=soonFilt();
-  const VZ=DATA.variants.full;
+  const VZ=DATA.variants[SV];
   if($('zones3').checked)VZ.agents.forEach(ag=>{(VZ.zones[ag]||[]).forEach(poly=>{L.polygon(poly,{color:DATA.agencies[ag].color,weight:2.5,fillColor:DATA.agencies[ag].color,fillOpacity:.18,interactive:false}).addTo(gSoon)})});
   $('zleg').innerHTML=$('zones3').checked?VZ.agents.filter(a=>a!=='Колибри').map(a=>'<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+DATA.agencies[a].color+';opacity:.7;vertical-align:middle"></span> '+esc(a)).join(' &nbsp; ')+' &nbsp; <span style="color:#94a3b8">вне районов — далеко (больше 15 км) от наших маркетов</span>':'';
   list.forEach(o=>{o.zone=zoneOf(o)});
@@ -289,7 +293,7 @@ function renderSoon(fit){gSoon.clearLayers();const list=soonFilt();
     mk.addTo(gSoon);o._mk=mk});
   $('slist').innerHTML='';
   list.forEach(o=>{const ag=CH[o.c];const d=document.createElement('div');d.style.cssText='padding:6px 0;border-bottom:1px solid #e2e8f0';
-    const sug=(o.sugkm<=15)?o.sug:'';
+    const sug=(o.sugkm<=15)?sugOf(o):'';
     d.innerHTML='<div style="cursor:pointer" class="rw"><b>'+esc(o.c)+'</b> '+esc(o.n)+' <span style="color:#94a3b8">· '+esc(o.reg)+'</span></div>'+
      '<div style="margin:2px 0">'+(o.conf?'<span style="background:#93C47D;border-radius:4px;padding:0 5px">'+fmtDate(o.date)+' ✓</span>':'<span style="color:#64748b">'+fmtDate(o.date)+' (ожидается)</span>')+' <span style="color:#94a3b8">· оформитель: '+esc(o.opener||'—')+'</span></div>'+
      '<div style="margin:2px 0;font-size:12px">район сейчас: '+(o.zone?'<b style="color:'+DATA.agencies[o.zone].color+'">'+esc(o.zone)+'</b>':'<span style="color:#94a3b8">вне районов</span>')+'</div>'+
@@ -302,9 +306,7 @@ function renderSoon(fit){gSoon.clearLayers();const list=soonFilt();
   if(fit&&list.length)map.fitBounds(list.map(o=>[o.la,o.lo]),{padding:[40,40]})}
 $('copych').onclick=async()=>{const t=Object.entries(CH).map(([c,a])=>{const o=DATA.up.find(x=>x.c===c);return c+' '+(o?o.n:'')+' — '+a}).join('\n')||'(выбор пока пуст)';try{await navigator.clipboard.writeText(t);$('copych').textContent='Скопировано'}catch(e){window.prompt('Скопируйте:',t)}setTimeout(()=>$('copych').textContent='Скопировать выбор текстом',1500)};
 ['onlyconf','onlypick','codes3','zones3'].forEach(i=>$(i).onchange=()=>renderSoon(false));
-(async()=>{try{if(window.claude&&claude.use){const db=await claude.use('db');if(db){dbc=db.collection('choices');$('savemode').textContent=' в общую базу страницы и в браузер';
-  dbc.onSnapshot(sn=>{CH={};sn.docs.forEach(d=>{const v=d.data();if(v&&v.agency)CH[d.id]=v.agency});saveLocal();if(AM==='soon')renderSoon(false)},()=>{})}}}catch(e){}
- if(!dbc)$('savemode').textContent=' только в этом браузере — нажмите «Скопировать выбор» и пришлите мне'})();
+buildSV();
 (function(){const t={К:0,М:0,А:0};DATA.all.forEach(o=>t[o.f]++);$('nK').textContent=t.К;$('nM').textContent=t.М;$('nA').textContent=t.А;
   const regs=[...new Set(DATA.all.map(o=>o.r))].sort((a,b)=>(a==='Ташкент'?-1:b==='Ташкент'?1:a.localeCompare(b)));
   $('reg').innerHTML='<option value="">Все регионы ('+DATA.all.length+')</option>'+regs.map(r=>'<option value="'+esc(r)+'">'+esc(r)+' — '+DATA.all.filter(o=>o.r===r).length+'</option>').join('');
