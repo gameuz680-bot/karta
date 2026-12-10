@@ -52,6 +52,7 @@ select{width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:
 </div>
 <div id="soonview" style="display:none">
 <h2 style="margin-top:4px">Подсказка по распределению</h2><div class="seg" id="svseg" style="margin-bottom:6px"></div>
+<input id="sq" placeholder="Поиск: код, название или город" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0;box-sizing:border-box">
 <div class="note" id="scnt"></div>
 <label><input type="checkbox" id="onlyconf"> Только с подтверждённой датой (зелёная ячейка)</label>
 <label><input type="checkbox" id="onlypick"> Только без выбранного агентства</label>
@@ -276,7 +277,7 @@ async function pick(code,ag){if(ag)CH[code]=ag;else delete CH[code];saveLocal();
   
   renderSoon(false)}
 function fmtDate(s){const p=s.split('-');return p[2]+'.'+p[1]+'.'+p[0]}
-function soonFilt(){return DATA.up.filter(o=>(!$('onlyconf').checked||o.conf)&&(!$('onlypick').checked||!CH[o.c])).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
+function soonFilt(){const q=$('sq').value.trim().toLowerCase();return DATA.up.filter(o=>(!$('onlyconf').checked||o.conf)&&(!$('onlypick').checked||!CH[o.c])&&(!q||(o.c+' '+o.n+' '+o.reg+' '+(o.opener||'')).toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
 function inPoly(la,lo,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>lo)!==(b[1]>lo))&&(la<(b[0]-a[0])*(lo-a[1])/(b[1]-a[1])+a[0]))c=!c}return c}
 function zoneOf(o){const V=DATA.variants[SV];for(const ag of V.agents){for(const poly of (V.zones[ag]||[])){if(inPoly(o.la,o.lo,poly))return ag}}const sg=sugOf(o);return (o.sugkm<=15&&sg)?sg:''}
 function renderSoon(fit){gSoon.clearLayers();const list=soonFilt();
@@ -306,6 +307,7 @@ function renderSoon(fit){gSoon.clearLayers();const list=soonFilt();
   if(fit&&list.length)map.fitBounds(list.map(o=>[o.la,o.lo]),{padding:[40,40]})}
 $('copych').onclick=async()=>{const t=Object.entries(CH).map(([c,a])=>{const o=DATA.up.find(x=>x.c===c);return c+' '+(o?o.n:'')+' — '+a}).join('\n')||'(выбор пока пуст)';try{await navigator.clipboard.writeText(t);$('copych').textContent='Скопировано'}catch(e){window.prompt('Скопируйте:',t)}setTimeout(()=>$('copych').textContent='Скопировать выбор текстом',1500)};
 ['onlyconf','onlypick','codes3','zones3'].forEach(i=>$(i).onchange=()=>renderSoon(false));
+$('sq').oninput=()=>renderSoon(false);
 buildSV();
 (function(){const t={К:0,М:0,А:0};DATA.all.forEach(o=>t[o.f]++);$('nK').textContent=t.К;$('nM').textContent=t.М;$('nA').textContent=t.А;
   const regs=[...new Set(DATA.all.map(o=>o.r))].sort((a,b)=>(a==='Ташкент'?-1:b==='Ташкент'?1:a.localeCompare(b)));
