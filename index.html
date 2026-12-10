@@ -55,7 +55,7 @@ select{width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:
 <input id="sq" placeholder="Поиск: код, название или город" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;margin:4px 0;box-sizing:border-box">
 <div class="note" id="scnt"></div>
 <label><input type="checkbox" id="onlyconf"> Только с подтверждённой датой (зелёная ячейка)</label>
-<button class="tg" id="unlock" style="width:100%;margin:4px 0;padding:6px"></button>
+<div id="lockbox" style="display:flex;gap:6px;margin:4px 0"><input id="pw" type="password" inputmode="numeric" autocomplete="off" placeholder="🔒 Пароль для выбора агентств" style="flex:1;min-width:0;padding:6px;border:1px solid #cbd5e1;border-radius:8px"><button class="tg" id="unlock" style="padding:6px 10px">Открыть</button></div><div id="lockok" class="note" style="display:none;color:#15803d">🔓 Выбор агентств открыт до закрытия страницы</div>
 <label id="lonlypick"><input type="checkbox" id="onlypick"> Только без выбранного агентства</label>
 <label><input type="checkbox" id="codes3"> Подписи с кодом SAP</label>
 <label><input type="checkbox" id="zones3" checked> Районы агентств (на данный момент)</label>
@@ -314,10 +314,11 @@ $('copych').onclick=async()=>{const t=Object.entries(CH).map(([c,a])=>{const o=D
 ['onlyconf','onlypick','codes3','zones3'].forEach(i=>$(i).onchange=()=>renderSoon(false));
 $('sq').oninput=()=>renderSoon(false);
 function applyLock(){$('lonlypick').style.display=EDIT?'':'none';$('copych').style.display=EDIT?'':'none';
-  $('unlock').textContent=EDIT?'🔓 Выбор агентств открыт (до закрытия страницы)':'🔒 Выбрать агентства — нужен пароль';$('unlock').disabled=EDIT}
+  $('lockbox').style.display=EDIT?'none':'flex';$('lockok').style.display=EDIT?'':'none'}
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-$('unlock').onclick=async()=>{const p=window.prompt('Пароль для выбора агентств:');if(p===null)return;
-  if(await sha('karta-soon:'+p.trim())===PWH){EDIT=true;try{sessionStorage.setItem('soon_unlock','1')}catch(e){}applyLock();renderSoon(false)}else{$('unlock').textContent='🔒 Неверный пароль — нажмите и попробуйте ещё раз'}};
+async function tryUnlock(){const p=$('pw').value.trim();if(!p)return;
+  if(await sha('karta-soon:'+p)===PWH){EDIT=true;try{sessionStorage.setItem('soon_unlock','1')}catch(e){}$('pw').value='';applyLock();renderSoon(false)}else{$('pw').value='';$('pw').placeholder='Неверный пароль — ещё раз';$('pw').style.borderColor='#dc2626'}}
+$('unlock').onclick=tryUnlock;$('pw').onkeydown=e=>{if(e.key==='Enter')tryUnlock()};
 buildSV();applyLock();
 (function(){const t={К:0,М:0,А:0};DATA.all.forEach(o=>t[o.f]++);$('nK').textContent=t.К;$('nM').textContent=t.М;$('nA').textContent=t.А;
   const regs=[...new Set(DATA.all.map(o=>o.r))].sort((a,b)=>(a==='Ташкент'?-1:b==='Ташкент'?1:a.localeCompare(b)));
