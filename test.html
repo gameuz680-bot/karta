@@ -218,7 +218,7 @@ function drawRoutes(fit){
     h+=navLinks(pts);
     div.innerHTML=h;box.appendChild(div);BRD.push({b:b,bi:bi,col:col,pts:pts,div:div,straight:straight});
   });
-  const t=document.createElement('div');t.className='note';t.innerHTML='<b>Всего '+state.k+' бр.: '+fmtKm(tot)+' км</b>'+(state.scope!=='all'?' — только '+state.scope:'')+' (цепочка «агентство → маркеты → агентство», реальные км по дорогам; +15 км запас сверху).';box.insertBefore(t,box.firstChild);
+  const t=document.createElement('div');t.className='note';t.innerHTML='<b>Всего '+state.k+' бр.: '+fmtKm(tot)+' км</b>'+(state.scope!=='all'?' — только '+state.scope:'')+' · с запасом: <b>'+fmtKm(tot+zapas(list.reduce((q,b)=>q+b.stops.length,0))[0])+' км</b> (+'+zapas(list.reduce((q,b)=>q+b.stops.length,0))[0]+' км по таблице исключений, один раз на всю поездку). Цепочка «агентство → маркеты → агентство», реальные км по дорогам.';box.insertBefore(t,box.firstChild);
   if(fit!==false)map.fitBounds(all,{padding:[40,40]});
   autoRoads();
 }
