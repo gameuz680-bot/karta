@@ -182,7 +182,7 @@ function render(){
   const V=DATA.variants[state.v];
   gZ.clearLayers();gM.clearLayers();gA.clearLayers();
   $('ttl').textContent=V.title;
-  if(state.zones)V.agents.forEach(ag=>{if(state.hidden.has(ag))return;(V.zones[ag]||[]).forEach(poly=>{L.polygon(poly,{color:DATA.agencies[ag].color,weight:2.5,fillColor:DATA.agencies[ag].color,fillOpacity:.16,interactive:false}).addTo(gZ)})});
+  if(state.zones)drawZones(V,gZ,ag=>!state.hidden.has(ag)&&(state.scope==='all'||true));
   DATA.markets.forEach((m,i)=>{
     const ag=V.assign[i];if(!ag||!DATA.agencies[ag]||state.hidden.has(ag))return;if(state.scope!=='all'&&(m.f==='К'?'Корзинка':'Махалля')!==state.scope)return;const col=DATA.agencies[ag].color;
     const d=dist([m.la,m.lo],[DATA.agencies[ag].lat,DATA.agencies[ag].lon]);
@@ -344,10 +344,12 @@ async function pick(code,ag){const prev=CH[code];if(ag)CH[code]=ag;else delete C
 function fmtDate(s){const p=s.split('-');return p[2]+'.'+p[1]+'.'+p[0]}
 function soonFilt(){const q=$('sq').value.trim().toLowerCase();return DATA.up.filter(o=>(!$('onlyconf').checked||o.conf)&&(!$('onlypick').checked||!CH[o.c])&&(!q||(o.c+' '+o.n+' '+o.reg+' '+(o.opener||'')).toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
 function inPoly(la,lo,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>lo)!==(b[1]>lo))&&(la<(b[0]-a[0])*(lo-a[1])/(b[1]-a[1])+a[0]))c=!c}return c}
-function zoneOf(o){const V=DATA.variants[SV];for(const ag of V.agents){for(const poly of (V.zones[ag]||[])){if(inPoly(o.la,o.lo,poly))return ag}}const sg=sugOf(o);return (o.sugkm<=15&&sg)?sg:''}
+function zoneOf(o){if(!LIVEOK){const V=DATA.variants[SV];for(const ag of V.agents){for(const poly of (V.zones[ag]||[])){if(inPoly(o.la,o.lo,poly))return ag}}}const sg=sugOf(o);return (o.sugkm<=(LIVEOK?3:15)&&sg)?sg:''}
+function drawZones(V,layer,ok){if(!LIVEOK){V.agents.forEach(ag=>{if(!ok(ag))return;(V.zones[ag]||[]).forEach(poly=>{L.polygon(poly,{color:DATA.agencies[ag].color,weight:2.5,fillColor:DATA.agencies[ag].color,fillOpacity:.16,interactive:false}).addTo(layer)})});return}
+  DATA.markets.forEach((m,i)=>{const ag=V.assign[i];if(!ag||!DATA.agencies[ag]||!ok(ag))return;if(state.scope!=='all'&&layer===gZ&&(m.f==='К'?'Корзинка':'Махалля')!==state.scope)return;const c=DATA.agencies[ag].color;L.circle([m.la,m.lo],{radius:1400,stroke:false,fillColor:c,fillOpacity:.13,interactive:false}).addTo(layer)})}
 function renderSoon(fit){gSoon.clearLayers();const list=soonFilt();list.forEach(o=>{if(o.sugcode===undefined)o.sugkm=sugKm(o)});
   const VZ=DATA.variants[SV];
-  if($('zones3').checked)VZ.agents.forEach(ag=>{(VZ.zones[ag]||[]).forEach(poly=>{L.polygon(poly,{color:DATA.agencies[ag].color,weight:2.5,fillColor:DATA.agencies[ag].color,fillOpacity:.18,interactive:false}).addTo(gSoon)})});
+  if($('zones3').checked)drawZones(VZ,gSoon,()=>true);
   $('zleg').innerHTML=$('zones3').checked?VZ.agents.filter(a=>a!=='Колибри').map(a=>'<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+DATA.agencies[a].color+';opacity:.7;vertical-align:middle"></span> '+esc(a)).join(' &nbsp; ')+' &nbsp; <span style="color:#94a3b8">вне районов — далеко (больше 15 км) от наших маркетов</span>':'';
   list.forEach(o=>{o.zone=zoneOf(o)});
   const nconf=DATA.up.filter(o=>o.conf).length,npick=DATA.up.filter(o=>CH[o.c]).length;
