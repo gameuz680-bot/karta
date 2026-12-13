@@ -303,9 +303,12 @@ function build(){
   rs.onchange=()=>{state.rag=rs.value;if(state.rag&&!state.k)state.k=1;buildK();drawRoutes()};
   buildK();
 }
-function buildS(){const s=$('sseg');s.innerHTML='';[['city','Ташкент'],['obl','Область']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.className=state.scope===k?'on':'';b.onclick=()=>{state.scope=k;buildS();drawRoutes();fitAll()};s.appendChild(b)})}
+function buildS(){const s=$('sseg');s.innerHTML='';[['city','Ташкент'],['obl','Область']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.className=state.scope===k?'on':'';b.onclick=()=>{state.scope=k;buildS();buildK();drawRoutes();fitAll()};s.appendChild(b)})}
 function buildK(){const ks=$('kseg');ks.innerHTML='';
-  [0,1,2,3,4,5,6].forEach(k=>{const b=document.createElement('button');b.textContent=k?k+'':'скрыть';b.className=state.k===k?'on':'';b.onclick=()=>{state.k=k;buildK();drawRoutes()};ks.appendChild(b)})}
+  const V=DATA.variants[state.v],R=state.rag&&V.routes[state.rag]&&V.routes[state.rag][state.scope]||{};
+  const avail=[1,2,3,4,5,6].filter(k=>R[k]&&R[k].length);
+  if(state.rag&&state.k&&avail.length&&!avail.includes(state.k))state.k=avail[avail.length-1];
+  [0].concat(state.rag?avail:[1,2,3,4,5,6]).forEach(k=>{const b=document.createElement('button');b.textContent=k?k+'':'скрыть';b.className=state.k===k?'on':'';b.onclick=()=>{state.k=k;buildK();drawRoutes()};ks.appendChild(b)})}
 function fitAll(){const pts=DATA.markets.filter(m=>m.d!=='Ташкентская область'&&(!m.rg||m.rg==='Ташкент и Таш. область')).map(m=>[m.la,m.lo]);if(pts.length)map.fitBounds(pts,{padding:[30,30]})}
 
 const FC={'К':'#DC2626','М':'#0284C7','А':'#16A34A'},FN={'К':'Корзинка','М':'Махалля','А':'Афзал'};
@@ -522,6 +525,8 @@ async function act(body,msg){if(!LIVEOK){$('eres').innerHTML='<div class="note" 
 document.querySelectorAll('.ebtn').forEach(b=>b.onclick=()=>{if(!ESEL.length){$('eres').innerHTML='<div class="note">Сначала выберите маркеты на карте или поиском.</div>';return}
   const a=b.dataset.a,n=ESEL.length,list=ESEL.slice(0,6).join(', ')+(n>6?' и ещё '+(n-6):'');
   if(a==='move'){const vs=[];if($('ev1').checked)vs.push('v1');if($('ev2').checked)vs.push('v2');if(!vs.length){alert('Отметьте хотя бы один вариант');return}const ag=$('emag').value;
+    const A_=DATA.agencies[ag],far_=A_?ESEL.map(c=>allMk().find(x=>x.c===c)).filter(m=>m&&Math.hypot((+m.la-A_.lat)*111,(+m.lo-A_.lon)*83.3)>150).map(m=>m.c+' — '+Math.round(Math.hypot((+m.la-A_.lat)*111,(+m.lo-A_.lon)*83.3))+' км'):[];
+    if(far_.length&&!confirmBox('⚠ Внимание: эти маркеты очень далеко от агентства '+ag+' (по прямой):\n'+far_.join('\n')+'\n\nТочно переносить?'))return;
     if(confirmBox('Перенести '+n+' маркет(ов) ('+list+') в '+ag+' — '+vs.map(v=>v==='v1'?'Вариант 1':'Вариант 2').join(' и ')+'?'))act({action:'move',codes:ESEL,agency:ag,variants:vs},'Переношу и пересобираю маршруты…')}
   else if(a==='fmtK'||a==='fmtM'){const f=a==='fmtK'?'Корзинка':'Махалля';if(confirmBox('Сменить формат на «'+f+'» у '+n+' маркет(ов) ('+list+')?'))act({action:'format',codes:ESEL,fmt:f},'Меняю формат…')}
   else if(a==='close'){if(confirmBox('Закрыть '+n+' маркет(ов) ('+list+')? Они уйдут из маршрутов. Вернуть можно кнопкой «Вернуть закрытый».'))act({action:'close',codes:ESEL},'Закрываю и пересобираю маршруты…')}
