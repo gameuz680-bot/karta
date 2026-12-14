@@ -350,7 +350,39 @@ function soonFilt(){const q=$('sq').value.trim().toLowerCase();return DATA.up.fi
 function inPoly(la,lo,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>lo)!==(b[1]>lo))&&(la<(b[0]-a[0])*(lo-a[1])/(b[1]-a[1])+a[0]))c=!c}return c}
 function zoneOf(o){if(!LIVEOK){const V=DATA.variants[SV];for(const ag of V.agents){for(const poly of (V.zones[ag]||[])){if(inPoly(o.la,o.lo,poly))return ag}}}const sg=sugOf(o);return (o.sugkm<=(LIVEOK?3:15)&&sg)?sg:''}
 function drawZones(V,layer,ok){if(!LIVEOK){V.agents.forEach(ag=>{if(!ok(ag))return;(V.zones[ag]||[]).forEach(poly=>{L.polygon(poly,{color:DATA.agencies[ag].color,weight:2.5,fillColor:DATA.agencies[ag].color,fillOpacity:.16,interactive:false}).addTo(layer)})});return}
-  DATA.markets.forEach((m,i)=>{const ag=V.assign[i];if(!ag||!DATA.agencies[ag]||!ok(ag))return;if(state.scope!=='all'&&layer===gZ&&(m.f==='К'?'Корзинка':'Махалля')!==state.scope)return;const c=DATA.agencies[ag].color;L.circle([m.la,m.lo],{radius:1400,stroke:false,fillColor:c,fillOpacity:.13,interactive:false}).addTo(layer)})}
+  const Z=liveZones(V);Object.keys(Z).forEach(ag=>{if(!ok(ag)||!DATA.agencies[ag])return;const c=DATA.agencies[ag].color;if(Z[ag].length)L.polygon(Z[ag],{color:c,weight:2.5,fillColor:c,fillOpacity:.16,interactive:false}).addTo(layer)})}
+/* Территории по живым данным — как раньше: сетка 120 м, клетка отдаётся агентству ближайшего маркета (не дальше 2 км), по границе — контур */
+const ZCACHE={};
+function liveZones(V){
+  const KX=111.32*Math.cos(41.3*Math.PI/180),KY=110.57,ST=0.12,R=2.0;
+  const pts=[];DATA.markets.forEach((m,i)=>{const ag=V.assign[i];if(!ag||!DATA.agencies[ag]||DATA.agencies[ag].type==='region')return;if(m.la<40.6||m.la>42.2||m.lo<68.6||m.lo>70.6)return;pts.push([(m.lo-69.2)*KX,(m.la-41.3)*KY,ag])});
+  const key=pts.map(p=>p[2]).join('|')+pts.length;if(ZCACHE.k===key)return ZCACHE.z;
+  if(!pts.length)return {};
+  const ags=[...new Set(pts.map(p=>p[2]))];
+  let x0=Math.min(...pts.map(p=>p[0]))-4,x1=Math.max(...pts.map(p=>p[0]))+4,y0=Math.min(...pts.map(p=>p[1]))-4,y1=Math.max(...pts.map(p=>p[1]))+4;
+  const W=Math.ceil((x1-x0)/ST)+1,H=Math.ceil((y1-y0)/ST)+1,lab=new Int16Array(W*H).fill(-1);
+  const B=2,bk={};pts.forEach((p,i)=>{const k=Math.floor(p[0]/B)+','+Math.floor(p[1]/B);(bk[k]=bk[k]||[]).push(i)});
+  const agi={};ags.forEach((a,i)=>agi[a]=i);
+  for(let j=0;j<H;j++){const y=y0+j*ST,by=Math.floor(y/B);for(let i=0;i<W;i++){const x=x0+i*ST,bx=Math.floor(x/B);let bd=R*R,bi=-1;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const L_=bk[(bx+dx)+','+(by+dy)];if(!L_)continue;for(const q of L_){const ex=pts[q][0]-x,ey=pts[q][1]-y,d=ex*ex+ey*ey;if(d<bd){bd=d;bi=q}}}
+    if(bi>=0)lab[j*W+i]=agi[pts[bi][2]]}}
+  const toLL=(x,y)=>[41.3+y/KY,69.2+x/KX],out={};
+  ags.forEach((ag,k)=>{
+    const v=(i,j)=>(i>=0&&j>=0&&i<W&&j<H&&lab[j*W+i]===k)?1:0;
+    // марширующие квадраты: точки — середины рёбер сетки; рёбра-сегменты сшиваем в кольца
+    const adj=new Map(),P={},addSeg=(a,b)=>{(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a)};
+    const hE=(i,j)=>{const id='h'+i+'_'+j;P[id]=[x0+(i+.5)*ST,y0+j*ST];return id},vE=(i,j)=>{const id='v'+i+'_'+j;P[id]=[x0+i*ST,y0+(j+.5)*ST];return id};
+    for(let j=-1;j<H;j++)for(let i=-1;i<W;i++){
+      const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1),cs=a|b<<1|c<<2|d<<3;if(cs===0||cs===15)continue;
+      const bot=hE(i,j),rgt=vE(i+1,j),top=hE(i,j+1),lft=vE(i,j);
+      const T={1:[[lft,bot]],2:[[bot,rgt]],3:[[lft,rgt]],4:[[rgt,top]],5:[[lft,top],[bot,rgt]],6:[[bot,top]],7:[[lft,top]],8:[[top,lft]],9:[[top,bot]],10:[[top,rgt],[lft,bot]],11:[[top,rgt]],12:[[rgt,lft]],13:[[rgt,bot]],14:[[bot,lft]]}[cs];
+      T.forEach(s=>addSeg(s[0],s[1]))}
+    const seen=new Set(),rings=[];
+    for(const st of adj.keys()){if(seen.has(st))continue;const ring=[];let cur=st,prev=null;
+      while(cur&&!seen.has(cur)){seen.add(cur);ring.push(P[cur]);const nb=adj.get(cur);const nx=nb.find(z=>z!==prev&&!seen.has(z));prev=cur;cur=nx}
+      if(ring.length>=8){const r=ring.length>60?ring.filter((_,q)=>q%3===0):ring;rings.push(r.map(p=>toLL(p[0],p[1])))}}
+    out[ag]=rings});
+  ZCACHE.k=key;ZCACHE.z=out;return out}
 function renderSoon(fit){gSoon.clearLayers();const list=soonFilt();list.forEach(o=>{if(o.sugcode===undefined)o.sugkm=sugKm(o)});
   const VZ=DATA.variants[SV];
   if($('zones3').checked)drawZones(VZ,gSoon,()=>true);
