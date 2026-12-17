@@ -149,7 +149,7 @@ function adapt(j){
       routes[ag]=routes[ag]||{};routes[ag][sc]=routes[ag][sc]||{};routes[ag][sc][k]=routes[ag][sc][k]||[];routes[ag][sc][k][b-1]={km:km,stops:stops,legs:Lg,lo:lo,kc:kc,ko:ko}});
     Object.values(routes).forEach(o=>Object.values(o).forEach(o2=>Object.keys(o2).forEach(k=>{o2[k]=o2[k].filter(Boolean)})));
     variants[vk]={title:OLDT[vk]+(KV[vk]===j.work_variant?' · рабочий':''),assign:assign,agents:agents,zones:OLDZ[vk]||{},routes:routes}});
-  const up=j.upcoming.filter(u=>u.la!=null).map(u=>({c:u.c,n:u.n,f:u.c[0]==='K'?'К':'М',date:isoDate(u.date),conf:u.conf,reg:u.reg,la:+u.la,lo:+u.lo,opener:'',sug:u.sug,sug2:u.sug2,ag:u.ag,ag2:u.ag2}));
+  const up=j.upcoming.filter(u=>u.la!=null).map(u=>({c:u.c,n:u.n,f:u.c[0]==='K'?'К':'М',date:isoDate(u.date),conf:u.conf,reg:u.reg,la:+u.la,lo:+u.lo,opener:u.opener||'',sug:u.sug,sug2:u.sug2,ag:u.ag,ag2:u.ag2}));
   DATA.all.forEach(o=>{o.i=idx[o.c]!==undefined?idx[o.c]:-1});
   return {agencies:agencies,markets:markets,variants:variants,up:up,chir:j.chir||[],raw:j};
 }
