@@ -48,7 +48,7 @@ select{width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:
 <label><input type="checkbox" id="codes2"> Подписи с кодом SAP</label>
 <label><input type="checkbox" id="names2"> Подписи с названием</label>
 <div class="note" id="acnt"></div>
-<div class="note">Только работающие маркеты (Корзинка, Махалля, Афзал). Не включены: «скоро открытие», «на реконструкции», даркстор, B2B, офисы. Закреплённые за агентствами показаны с названием агентства в подсказке.</div>
+<div class="note">Только работающие маркеты (Корзинка, Махалля, Афзал). Не включены: «скоро открытие», «на реконструкции», даркстор, B2B, офисы. Закреплённые за агентствами показаны с названием агентства в подсказке. Новые маркеты добавляются сами; закрытые — серым, с датой закрытия и локацией.</div>
 <div id="alist" style="max-height:260px;overflow:auto;margin-top:6px;font-size:12px"></div>
 </div>
 <div id="soonview" style="display:none">
@@ -155,6 +155,11 @@ function adapt(j){
     Object.values(routes).forEach(o=>Object.values(o).forEach(o2=>Object.keys(o2).forEach(k=>{o2[k]=o2[k].filter(Boolean)})));
     variants[vk]={title:OLDT[vk]+(KV[vk]===j.work_variant?' · рабочий':''),assign:assign,agents:agents,zones:OLDZ[vk]||{},routes:routes}});
   const up=j.upcoming.filter(u=>u.la!=null).map(u=>({c:u.c,n:u.n,f:u.c[0]==='K'?'К':'М',date:isoDate(u.date),conf:u.conf,reg:u.reg,la:+u.la,lo:+u.lo,opener:u.opener||'',sug:u.sug,sug2:u.sug2,ag:u.ag,ag2:u.ag2}));
+  /* «Все маркеты» сверяются с живой базой: новый маркет добавляется, переформат меняет формат, закрытый помечается */
+  DATA.all=DATA.all.filter(o=>!o.nw);const AI={};DATA.all.forEach(o=>{AI[o.c]=o});
+  j.markets.forEach(m=>{if(m.la===''||m.la==null)return;const la=+m.la,lo=+m.lo;if(!isFinite(la)||!isFinite(lo))return;let o=AI[m.c];
+    if(!o){if(m.s!=='active')return;let best=null,bd=1e9;DATA.all.forEach(x=>{const d=(x.la-la)**2+((x.lo-lo)*0.76)**2;if(d<bd){bd=d;best=x}});o={c:m.c,n:m.n,r:best?best.r:'',nw:1};DATA.all.push(o);AI[m.c]=o}
+    o.f=m.f==='Махалля'?'М':'К';o.la=la;o.lo=lo;o.cl=m.s!=='active'?(m.cl||'—'):''});
   DATA.all.forEach(o=>{o.i=idx[o.c]!==undefined?idx[o.c]:-1});
   return {agencies:agencies,markets:markets,variants:variants,up:up,chir:j.chir||[],raw:j};
 }
@@ -330,12 +335,12 @@ function setMode(m){AM=m;$('mA').className=m==='ag'?'on':'';$('mB').className=m=
 function allFilt(){const q=$('q').value.trim().toLowerCase();const fs=[...document.querySelectorAll('.ff')].filter(x=>x.checked).map(x=>x.value);const r=$('reg').value;
   return DATA.all.filter(o=>fs.includes(o.f)&&(!r||o.r===r)&&(!q||(o.c+' '+o.n).toLowerCase().includes(q)))}
 function renderAll(fit){gAll.clearLayers();const V=DATA.variants[state.v];const list=allFilt();
-  list.forEach(o=>{const ag=o.i>=0?V.assign[o.i]:null;const pop='<b>'+esc(o.c)+' '+esc(o.n)+'</b><br>'+FN[o.f]+' · '+esc(o.r)+(opd(o.c)?'<br>Открыт: <b>'+esc(opd(o.c))+'</b>':'')+(RFL[o.c]?'<br>Переформат: '+esc(RFL[o.c]):'')+(CLSL[o.c]?'<br><b style="color:#b91c1c">Закрыт: '+esc(CLSL[o.c])+'</b>':'')+'<br>'+(ag?'Агентство: <b style="color:'+DATA.agencies[ag].color+'">'+esc(ag)+'</b>':'<span style="color:#64748b">не в нашем распределении</span>')+locA(o.la,o.lo);
-    let mk;if(o.f==='К')mk=L.circleMarker([o.la,o.lo],{radius:6,color:'#fff',weight:1.5,fillColor:FC.К,fillOpacity:1});
-    else mk=L.marker([o.la,o.lo],{icon:L.divIcon({className:'',html:'<div class="sq" style="background:'+FC[o.f]+';'+(o.f==='А'?'transform:rotate(45deg)':'')+'"></div>',iconSize:[12,12],iconAnchor:[6,6]})});
+  list.forEach(o=>{const ag=o.i>=0?V.assign[o.i]:null;const pop='<b>'+esc(o.c)+' '+esc(o.n)+'</b><br>'+FN[o.f]+' · '+esc(o.r)+(opd(o.c)?'<br>Открыт: <b>'+esc(opd(o.c))+'</b>':'')+(RFL[o.c]?'<br>Переформат: '+esc(RFL[o.c]):'')+(o.cl?'<br><b style="color:#b91c1c">Закрыт: '+esc(o.cl)+'</b>':'')+'<br>'+(ag?'Агентство: <b style="color:'+DATA.agencies[ag].color+'">'+esc(ag)+'</b>':'<span style="color:#64748b">не в нашем распределении</span>')+locA(o.la,o.lo);
+    const fc=o.cl?'#94A3B8':FC[o.f];let mk;if(o.f==='К')mk=L.circleMarker([o.la,o.lo],{radius:6,color:'#fff',weight:1.5,fillColor:fc,fillOpacity:1});
+    else mk=L.marker([o.la,o.lo],{icon:L.divIcon({className:'',html:'<div class="sq" style="background:'+fc+';'+(o.f==='А'?'transform:rotate(45deg)':'')+'"></div>',iconSize:[12,12],iconAnchor:[6,6]})});
     mk.bindPopup(pop);{const cb=$('codes2').checked,nb=$('names2').checked;if(cb||nb)mk.bindTooltip(esc((cb?o.c:'')+(cb&&nb?' ':'')+(nb?o.n:'')),{permanent:true,direction:'right',offset:[8,0],className:'lbl'})}mk.addTo(gAll);o._mk=mk});
-  const c={К:0,М:0,А:0};list.forEach(o=>c[o.f]++);$('acnt').innerHTML='Показано: <b>'+list.length+'</b> (Корзинка '+c.К+', Махалля '+c.М+', Афзал '+c.А+')';
-  $('alist').innerHTML=list.slice(0,300).map((o,k)=>'<div data-k="'+k+'" style="padding:2px 0;cursor:pointer;border-bottom:1px solid #f1f5f9"><b>'+esc(o.c)+'</b> '+esc(o.n)+' <span style="color:#94a3b8">· '+esc(o.r)+(opd(o.c)?' · открыт '+esc(opd(o.c)):'')+'</span></div>').join('');
+  const c={К:0,М:0,А:0};let ncl=0;list.forEach(o=>{if(o.cl)ncl++;else c[o.f]++});$('acnt').innerHTML='Показано: <b>'+(list.length-ncl)+'</b> (Корзинка '+c.К+', Махалля '+c.М+', Афзал '+c.А+')'+(ncl?' · закрытых: '+ncl+' (серые)':'');
+  $('alist').innerHTML=list.slice(0,300).map((o,k)=>'<div data-k="'+k+'" style="padding:2px 0;cursor:pointer;border-bottom:1px solid #f1f5f9"><b>'+esc(o.c)+'</b> '+esc(o.n)+' <span style="color:#94a3b8">· '+esc(o.r)+(opd(o.c)?' · открыт '+esc(opd(o.c)):'')+'</span>'+(o.cl?' <b style="color:#b91c1c">· закрыт '+esc(o.cl)+'</b>':'')+'</div>').join('');
   [...$('alist').children].forEach(d=>d.onclick=()=>{const o=list[+d.dataset.k];map.setView([o.la,o.lo],15);o._mk.openPopup()});
   if(fit&&list.length){map.fitBounds(list.map(o=>[o.la,o.lo]),{padding:[40,40]})}}
 
@@ -424,9 +429,10 @@ async function tryUnlock(){const p=$('pw').value.trim();if(!p)return;
   if(await sha('karta-soon:'+p)===PWH){EDIT=true;PW=p;try{sessionStorage.setItem('soon_unlock','1');sessionStorage.setItem('karta_pw',p)}catch(e){}$('pw').value='';applyLock();renderSoon(false);applyELock()}else{$('pw').value='';$('pw').placeholder='Неверный пароль — ещё раз';$('pw').style.borderColor='#dc2626'}}
 $('unlock').onclick=tryUnlock;$('pw').onkeydown=e=>{if(e.key==='Enter')tryUnlock()};
 buildSV();applyLock();
-(function(){const t={К:0,М:0,А:0};DATA.all.forEach(o=>t[o.f]++);$('nK').textContent=t.К;$('nM').textContent=t.М;$('nA').textContent=t.А;
-  const regs=[...new Set(DATA.all.map(o=>o.r))].sort((a,b)=>(a==='Ташкент'?-1:b==='Ташкент'?1:a.localeCompare(b)));
-  $('reg').innerHTML='<option value="">Все регионы ('+DATA.all.length+')</option>'+regs.map(r=>'<option value="'+esc(r)+'">'+esc(r)+' — '+DATA.all.filter(o=>o.r===r).length+'</option>').join('');
+function allCounts(){const W=DATA.all.filter(o=>!o.cl),t={К:0,М:0,А:0};W.forEach(o=>t[o.f]++);$('nK').textContent=t.К;$('nM').textContent=t.М;$('nA').textContent=t.А;
+  const regs=[...new Set(DATA.all.map(o=>o.r))].sort((a,b)=>(a==='Ташкент'?-1:b==='Ташкент'?1:a.localeCompare(b)));const rv=$('reg').value;
+  $('reg').innerHTML='<option value="">Все регионы ('+W.length+')</option>'+regs.map(r=>'<option value="'+esc(r)+'">'+esc(r)+' — '+W.filter(o=>o.r===r).length+'</option>').join('');$('reg').value=rv}
+(function(){allCounts();
   $('mA').onclick=()=>setMode('ag');$('mB').onclick=()=>setMode('all');$('mC').onclick=()=>setMode('soon');
   $('q').oninput=()=>renderAll(false);$('codes2').onchange=()=>renderAll(false);$('names2').onchange=()=>renderAll(false);$('reg').onchange=()=>renderAll(true);document.querySelectorAll('.ff').forEach(x=>x.onchange=()=>renderAll(false));})();
 $('zones').onchange=e=>{state.zones=e.target.checked;render()};
@@ -523,7 +529,7 @@ async function loadLive(){
     if(!DATA.variants[state.v].agents.includes(state.rag))state.rag='';
     SEL=[];$('cdl').innerHTML=DATA.markets.map(m=>'<option value="'+esc(m.c+' '+m.n)+'">').join('');
     liveMsg((DB?'🧪 ТЕСТОВАЯ база — изменения не влияют на рабочие данные · ':'')+'● Живые данные · обновлено '+esc(j.updated)+' · рабочий: '+(j.work_variant==='v2'?'Вариант 2':'Вариант 1'));
-    build();buildCAG();buildSV();drawSel();
+    allCounts();build();buildCAG();buildSV();drawSel();
     if(AM==='soon')renderSoon(false);else if(AM==='all')renderAll(false);else if(AM==='edit')renderEdit(false);else render();
     fillEdit();
   }catch(e){liveMsg('○ Нет связи со скриптом — показана сохранённая копия ('+esc(e.message)+')',true)}}
