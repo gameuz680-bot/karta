@@ -88,7 +88,7 @@ select{width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:
 <div class="br"><b>Добавить агентство</b>
 <input id="naname" placeholder="Название" style="width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:2px 0;box-sizing:border-box">
 <input id="nalink" placeholder="Ссылка на точку в Яндекс.Картах" style="width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:2px 0;box-sizing:border-box">
-<select id="natype"><option value="tashkent">Ташкентское (тариф Ташкент / Таш. область)</option><option value="region">Региональное (тариф город / за городом)</option></select>
+<select id="natype"><option value="tashkent">Ташкентское</option><option value="region">Региональное</option></select>
 <input id="naregs" placeholder="Регионы через запятую (для регионального)" style="width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:2px 0;box-sizing:border-box">
 <button class="tg" id="naadd" style="width:100%;padding:6px;margin-top:4px">Добавить</button>
 <div class="note">После добавления выберите маркеты и перенесите их новому агентству.</div></div>
@@ -122,7 +122,7 @@ select{width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:8px;margin:
 <div style="display:flex;gap:6px;margin-top:4px"><button class="tg" id="cgo" style="flex:2;padding:7px;background:#0F172A;color:#fff;border-color:#0F172A">Посчитать маршрут</button><button class="tg" id="cclr" style="flex:1">Очистить</button></div>
 <div id="cres"></div>
 </div>
-<div class="note" id="legend">● круг — Корзинка, ■ квадрат — Махалля, ★ — агентство. Участки за городом (в/из маркета области) идут по другому тарифу — в цепочке отмечены «др. тариф». Километраж — реальный по дорогам (OSRM / OpenStreetMap, без пробок); линия маршрута прорисовывается по дорогам при выборе бригады. Для навигации нажмите «▶ Поехали — Яндекс» или «Google Карты» — на телефоне откроется приложение с готовым маршрутом; длинный маршрут разбит на части (Яндекс — до 20 точек, Google — до 10), проезжайте их по порядку.</div>
+<div class="note" id="legend">● круг — Корзинка, ■ квадрат — Махалля, ★ — агентство. <span id="legtar">Участки за городом (в/из маркета области) идут по другому тарифу — в цепочке отмечены «др. тариф».</span> Километраж — реальный по дорогам (OSRM / OpenStreetMap, без пробок); линия маршрута прорисовывается по дорогам при выборе бригады. Для навигации нажмите «▶ Поехали — Яндекс» или «Google Карты» — на телефоне откроется приложение с готовым маршрутом; длинный маршрут разбит на части (Яндекс — до 20 точек, Google — до 10), проезжайте их по порядку.</div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -135,23 +135,30 @@ const WEBAPP='https://script.google.com/macros/s/AKfycby_6McfCWILp5DEQ1kATOpnMcS
 const DB=/test\.html$/.test(location.pathname)?'test':'';  // тестовая карта работает с тестовой базой
 const VK={v1:'centris10',v2:'full'},KV={centris10:'v1',full:'v2'};const OLDZ={centris10:DATA.variants.centris10.zones,full:DATA.variants.full.zones},OLDT={centris10:DATA.variants.centris10.title,full:DATA.variants.full.title};
 let LIVE=null,LIVEOK=false,FIRST=true;
+/* тариф маркета у агентства: 0 городской, 1 областной, 2 региональный (от города агентства); при выключенных трёх тарифах — 0/1 */
+let T3=null;const TN3=['город','область','регион'],TT3=['',' · обл. тариф',' · рег. тариф'];
+function tarM(m,ag,AGS_,chir){if(!T3)return isOblM(m,ag,AGS_,chir)?1:0;const A=AGS_[ag]||{};if(m.ob!==A.ob)return 2;const d=Math.hypot((m.la-A.lat)*111.2,(m.lo-A.lon)*111.2*Math.cos(A.lat*Math.PI/180));
+  if(A.tariff==='chirchik')return (chir||[]).includes(m.c)||d<=T3.chir?0:1;if(A.type==='region')return d<=T3.city?0:1;return /^Ташкентская обл/.test(m.d)?1:0}
+function tl(t){t=+t||0;return T3?TT3[t]:(t?' · др. тариф':'')}
+function kmT(b){return T3?'город '+fmtKm(b.kc)+', область '+fmtKm(b.ko)+', регион '+fmtKm(b.kr||0):'город '+fmtKm(b.kc)+', др. тариф '+fmtKm(b.ko)}
 function isOblM(m,ag,AGS_,chir){const A=AGS_[ag]||{};if(A.tariff==='chirchik')return !(chir||[]).includes(m.c);if(A.tariff==='region')return m.z!=='Город';return m.d==='Ташкентская область'}
 function isoDate(s){const p=String(s||'').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/);if(!p)return String(s||'');const y=p[3].length===2?'20'+p[3]:p[3];return y+'-'+p[2].padStart(2,'0')+'-'+p[1].padStart(2,'0')}
 function adapt(j){
+  T3=j.t3?{city:+j.city_km||12,chir:+j.chir_km||7}:null;
   OPNL={};CLSL={};RFL={};j.markets.forEach(m=>{if(m.rf)RFL[m.c]=m.rf;if(m.o)OPNL[m.c]=m.o;if(m.s!=='active')CLSL[m.c]=m.cl||'—'});
   const act=j.markets.filter(m=>m.s==='active'&&!isNaN(+m.la));
-  const markets=act.map(m=>({c:m.c,n:m.n,f:m.f==='Корзинка'?'К':'М',d:m.d,w:'',la:+m.la,lo:+m.lo,rg:m.rg,z:m.z,h:m.h}));
+  const markets=act.map(m=>({c:m.c,n:m.n,f:m.f==='Корзинка'?'К':'М',d:m.d,w:'',la:+m.la,lo:+m.lo,rg:m.rg,z:m.z,h:m.h,ob:m.ob}));
   const idx={};markets.forEach((m,i)=>idx[m.c]=i);
-  const agencies={};j.agencies.forEach(a=>{if(a.lat!=null&&a.lat!=='')agencies[a.name]={lat:+a.lat,lon:+a.lon,color:a.color,type:a.type,tariff:a.tariff,regions:a.regions,active:a.active}});
+  const agencies={};j.agencies.forEach(a=>{if(a.lat!=null&&a.lat!=='')agencies[a.name]={lat:+a.lat,lon:+a.lon,color:a.color,type:a.type,tariff:a.tariff,regions:a.regions,active:a.active,ob:a.ob}});
   const order=['Вериго','Сиймо','Фокус','Centris','Колибри'];const variants={};
   [['centris10','v1','a1'],['full','v2','a2']].forEach(([vk,v,key])=>{
     const assign=act.map(m=>m[key]||'');const set=new Set(assign.filter(a=>a&&agencies[a]));
     const agents=order.filter(a=>set.has(a)).concat(Object.keys(agencies).filter(a=>!order.includes(a)&&set.has(a)));
     const routes={};
     j.routes.filter(r=>r[0]===v).forEach(r=>{const ag=r[1],sc=r[2],k=String(r[3]),b=+r[4];const stops=String(r[5]).split(',').filter(Boolean).map(c=>idx[c]);if(stops.some(x=>x===undefined))return;
-      const Lg=String(r[6]).split(',').map(Number);const ob=stops.map(i=>isOblM(markets[i],ag,agencies,j.chir));const lo=Lg.map((l,q)=>(q>=1&&ob[q-1])||(q<ob.length&&ob[q]));
-      let km=0,kc=0,ko=0;Lg.forEach((l,q)=>{km+=l;if(lo[q])ko+=l;else kc+=l});
-      routes[ag]=routes[ag]||{};routes[ag][sc]=routes[ag][sc]||{};routes[ag][sc][k]=routes[ag][sc][k]||[];routes[ag][sc][k][b-1]={km:km,stops:stops,legs:Lg,lo:lo,kc:kc,ko:ko}});
+      const Lg=String(r[6]).split(',').map(Number);const ob=stops.map(i=>tarM(markets[i],ag,agencies,j.chir));const lo=Lg.map((l,q)=>Math.max(q>=1?ob[q-1]:0,q<ob.length?ob[q]:0));
+      const kt=[0,0,0];let km=0;Lg.forEach((l,q)=>{km+=l;kt[lo[q]]+=l});const kc=kt[0],ko=kt[1],kr=kt[2];
+      routes[ag]=routes[ag]||{};routes[ag][sc]=routes[ag][sc]||{};routes[ag][sc][k]=routes[ag][sc][k]||[];routes[ag][sc][k][b-1]={km:km,stops:stops,legs:Lg,lo:lo,kc:kc,ko:ko,kr:kr}});
     Object.values(routes).forEach(o=>Object.values(o).forEach(o2=>Object.keys(o2).forEach(k=>{o2[k]=o2[k].filter(Boolean)})));
     variants[vk]={title:OLDT[vk]+(KV[vk]===j.work_variant?' · рабочий':''),assign:assign,agents:agents,zones:OLDZ[vk]||{},routes:routes}});
   const up=j.upcoming.filter(u=>u.la!=null).map(u=>({c:u.c,n:u.n,f:u.c[0]==='K'?'К':'М',date:isoDate(u.date),conf:u.conf,reg:u.reg,la:+u.la,lo:+u.lo,opener:u.opener||'',sug:u.sug,sug2:u.sug2,ag:u.ag,ag2:u.ag2}));
@@ -197,7 +204,7 @@ function render(){
   DATA.markets.forEach((m,i)=>{
     const ag=V.assign[i];if(!ag||!DATA.agencies[ag]||state.hidden.has(ag))return;if(state.scope!=='all'&&(m.f==='К'?'Корзинка':'Махалля')!==state.scope)return;const col=DATA.agencies[ag].color;
     const d=dist([m.la,m.lo],[DATA.agencies[ag].lat,DATA.agencies[ag].lon]);
-    const pop='<b>'+esc(m.c)+' '+esc(m.n)+'</b><br>'+(m.f==='К'?'Корзинка':'Махалля')+' · '+esc(m.d)+'<br>Агентство: <b style="color:'+col+'">'+esc(ag)+'</b>'+(m.w?'<br>Было: '+esc(m.w):'')+'<br>До агентства: ~'+fmtKm(d)+' км'+locA(m.la,m.lo);
+    const pop='<b>'+esc(m.c)+' '+esc(m.n)+'</b><br>'+(m.f==='К'?'Корзинка':'Махалля')+' · '+esc(m.d)+'<br>Агентство: <b style="color:'+col+'">'+esc(ag)+'</b>'+(m.w?'<br>Было: '+esc(m.w):'')+'<br>До агентства: ~'+fmtKm(d)+' км'+(T3?'<br>Тариф: <b>'+['городской','областной','региональный'][tarM(m,ag,DATA.agencies,DATA.chir)]+'</b>':'')+locA(m.la,m.lo);
     let mk;
     if(m.f==='К')mk=L.circleMarker([m.la,m.lo],{radius:7,color:'#fff',weight:2,fillColor:col,fillOpacity:1});
     else mk=L.marker([m.la,m.lo],{icon:L.divIcon({className:'',html:'<div class="sq" style="background:'+col+'"></div>',iconSize:[12,12],iconAnchor:[6,6]})});
@@ -222,9 +229,9 @@ function drawRoutes(fit){
     const straight=L.polyline(pts,{color:col,weight:3.5,opacity:.85,dashArray:bi===3?'8 6':null,interactive:false}).addTo(gR);
     b.stops.forEach((i,j)=>{const m=DATA.markets[i];all.push([m.la,m.lo]);
       L.marker([m.la,m.lo],{interactive:false,zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="num" style="background:'+col+'">'+(j+1)+'</div>',iconSize:[19,19],iconAnchor:[9,26]})}).addTo(gR)});
-    let chain=esc(state.rag);b.stops.forEach((i,j)=>{const m=DATA.markets[i];chain+=' →('+fmtKm(b.legs[j])+(b.lo[j]?' · др. тариф':'')+')→ '+esc(m.c)+' '+esc(m.n)});chain+=' →('+fmtKm(b.legs[b.legs.length-1])+(b.lo[b.lo.length-1]?' · др. тариф':'')+')→ '+esc(state.rag);
+    let chain=esc(state.rag);b.stops.forEach((i,j)=>{const m=DATA.markets[i];chain+=' →('+fmtKm(b.legs[j])+tl(b.lo[j])+')→ '+esc(m.c)+' '+esc(m.n)});chain+=' →('+fmtKm(b.legs[b.legs.length-1])+tl(b.lo[b.lo.length-1])+')→ '+esc(state.rag);
     const div=document.createElement('div');div.className='br';
-    let h='<b class="bh"><span class="dot" style="background:'+col+'"></span>Бригада '+(bi+1)+' — '+b.stops.length+' маркетов — '+fmtKm(b.km)+' км (город '+fmtKm(b.kc)+', др. тариф '+fmtKm(b.ko)+')</b>';
+    let h='<b class="bh"><span class="dot" style="background:'+col+'"></span>Бригада '+(bi+1)+' — '+b.stops.length+' маркетов — '+fmtKm(b.km)+' км ('+kmT(b)+')</b>';
     h+='<details><summary>Маршрут: агентство → маркеты → агентство</summary><div class="chain" id="ch'+bi+'">'+chain+'</div></details>';
     h+=navLinks(pts);
     div.innerHTML=h;box.appendChild(div);BRD.push({b:b,bi:bi,col:col,pts:pts,div:div,straight:straight});
@@ -262,7 +269,7 @@ async function osrmRoute(pts){
   }
   throw err;
 }
-function split(rt,b){let kc=0,ko=0;rt.legs.forEach((l,j)=>{const km=l.distance/1000;if(b.lo[j])ko+=km;else kc+=km});return{km:rt.distance/1000,kc:kc,ko:ko}}
+function split(rt,b){const k=[0,0,0];rt.legs.forEach((l,j)=>{k[+b.lo[j]||0]+=l.distance/1000});return{km:rt.distance/1000,kc:k[0],ko:k[1],kr:k[2]}}
 async function realForCurrent(){
   const btn=$('real');if(!BRD.length){btn.textContent='Сначала выберите агентство и число бригад';return}
   btn.disabled=true;let tot=0,fail=0;
@@ -274,9 +281,9 @@ async function realForCurrent(){
       it.straight.setStyle({opacity:.25,weight:2,dashArray:'4 6'});
       L.polyline(ll,{color:it.col,weight:5,opacity:.9,interactive:false}).addTo(gR);
       const hb=it.div.querySelector('.bh');
-      hb.innerHTML='<span class="dot" style="background:'+it.col+'"></span>Бригада '+(it.bi+1)+' — '+it.b.stops.length+' маркетов — <u>по дорогам '+fmtKm(s.km)+' км</u> (город '+fmtKm(s.kc)+', др. тариф '+fmtKm(s.ko)+') · в файле: '+fmtKm(it.b.km);
-      let chain=esc(state.rag);it.b.stops.forEach((i,j)=>{const m=DATA.markets[i];chain+=' →('+fmtKm(rt.legs[j].distance/1000)+(it.b.lo[j]?' · др. тариф':'')+')→ '+esc(m.c)+' '+esc(m.n)});
-      const last=rt.legs.length-1;chain+=' →('+fmtKm(rt.legs[last].distance/1000)+(it.b.lo[last]?' · др. тариф':'')+')→ '+esc(state.rag);
+      hb.innerHTML='<span class="dot" style="background:'+it.col+'"></span>Бригада '+(it.bi+1)+' — '+it.b.stops.length+' маркетов — <u>по дорогам '+fmtKm(s.km)+' км</u> ('+kmT(s)+') · в файле: '+fmtKm(it.b.km);
+      let chain=esc(state.rag);it.b.stops.forEach((i,j)=>{const m=DATA.markets[i];chain+=' →('+fmtKm(rt.legs[j].distance/1000)+tl(it.b.lo[j])+')→ '+esc(m.c)+' '+esc(m.n)});
+      const last=rt.legs.length-1;chain+=' →('+fmtKm(rt.legs[last].distance/1000)+tl(it.b.lo[last])+')→ '+esc(state.rag);
       it.div.querySelector('.chain').innerHTML=chain;
     }catch(e){fail++;const hb=it.div.querySelector('.bh');hb.innerHTML+=' <span style="color:#b91c1c">— не удалось: '+esc(e.message)+'</span>'}
     await sleep(350);
@@ -285,15 +292,15 @@ async function realForCurrent(){
 }
 async function realAll(){
   const V=DATA.variants[state.v];const prog=$('rprog');const btn=$('realall');btn.disabled=true;
-  const rows=[['Вариант','Агентство','Бригад','Бригада','Маркетов','Км по дорогам','Км город','Км др. тариф','Км по прямой x1,35','Коды маркетов по порядку','Км участков по порядку']];
+  const rows=[['Вариант','Агентство','Бригад','Бригада','Маркетов','Км по дорогам','Км городской тариф',T3?'Км областной тариф':'Км др. тариф','Км региональный тариф','Км по прямой x1,35','Коды маркетов по порядку','Км участков по порядку']];
   let n=0,total=0;V.agents.forEach(ag=>{const r=V.routes[ag]&&V.routes[ag].all;if(r)Object.keys(r).forEach(k=>{total+=r[k].length})});
   for(const ag of V.agents){const R=V.routes[ag]&&V.routes[ag].all;if(!R)continue;const a=DATA.agencies[ag];
     for(const k of Object.keys(R).sort()){const L_=R[k];
       for(let bi=0;bi<L_.length;bi++){const b=L_[bi];n++;prog.textContent='Считаю '+n+' из '+total+': '+ag+', '+k+' бр., бригада '+(bi+1);
         const pts=[[a.lat,a.lon]].concat(b.stops.map(i=>[DATA.markets[i].la,DATA.markets[i].lo])).concat([[a.lat,a.lon]]);
         try{const rt=await osrmRoute(pts);const s=split(rt,b);
-          rows.push([state.v==='full'?'Вариант 2':'Вариант 1',ag,k,bi+1,b.stops.length,s.km.toFixed(1),s.kc.toFixed(1),s.ko.toFixed(1),b.km.toFixed(1),b.stops.map(i=>DATA.markets[i].c).join(' '),rt.legs.map(l=>(l.distance/1000).toFixed(1)).join(' ')]);
-        }catch(e){rows.push([state.v==='full'?'Вариант 2':'Вариант 1',ag,k,bi+1,b.stops.length,'ОШИБКА: '+e.message,'','',b.km.toFixed(1),'',''])}
+          rows.push([state.v==='full'?'Вариант 2':'Вариант 1',ag,k,bi+1,b.stops.length,s.km.toFixed(1),s.kc.toFixed(1),s.ko.toFixed(1),s.kr.toFixed(1),b.km.toFixed(1),b.stops.map(i=>DATA.markets[i].c).join(' '),rt.legs.map(l=>(l.distance/1000).toFixed(1)).join(' ')]);
+        }catch(e){rows.push([state.v==='full'?'Вариант 2':'Вариант 1',ag,k,bi+1,b.stops.length,'ОШИБКА: '+e.message,'','','',b.km.toFixed(1),'',''])}
         await sleep(350)}}}
   const csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const A=document.createElement('a');A.href=url;A.download='real_km_'+state.v+'.csv';document.body.appendChild(A);A.click();A.remove();
@@ -448,7 +455,7 @@ function navLinks(pts){let h='';const ll=p=>p[0].toFixed(6)+','+p[1].toFixed(6);
   gp.forEach((part,n)=>{const o=part[0],d=part[part.length-1],w=part.slice(1,-1);h+='<a class="go g" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+ll(o)+'&destination='+ll(d)+(w.length?'&waypoints='+w.map(ll).join('%7C'):'')+'">Google Карты'+(gp.length>1?' '+(n+1)+'/'+gp.length:'')+'</a>'});
   return h+'</div>'}
 // ---- Свой маршрут ----
-function isObl(i,ag){return isOblM(DATA.markets[i],ag,DATA.agencies,DATA.chir)}
+function isObl(i,ag){return tarM(DATA.markets[i],ag,DATA.agencies,DATA.chir)}
 function zapas(n){return n<=2?[2,'единичная поездка (1–2 маркета)']:n<=15?[5,'цикличная (3–15 маркетов)']:n<=30?[10,'цикличная (16–30 маркетов)']:[15,'31 и более маркетов']}
 function drawSel(){gSel.clearLayers();SEL.forEach(i=>{const m=DATA.markets[i];L.circleMarker([m.la,m.lo],{radius:12,color:'#111',weight:3,fill:false,interactive:false}).addTo(gSel)});
   $('csel').innerHTML=SEL.length?('<b>Выбрано: '+SEL.length+'</b> <span style="color:#94a3b8">(нажмите на маркет в списке, чтобы убрать)</span><br>'+SEL.map(i=>{const m=DATA.markets[i];return '<span class="chip" data-i="'+i+'">'+esc(m.c)+' '+esc(m.n)+' ✕</span>'}).join('')):'<span style="color:#94a3b8">Пока ничего не выбрано</span>';
@@ -485,26 +492,26 @@ async function customGo(){
   let D;try{D=await osrmTable(P)}catch(e){$('cres').innerHTML='<div class="note" style="color:#b91c1c">Не удалось получить расстояния по дорогам ('+esc(e.message)+'). Проверьте интернет и нажмите ещё раз.</div>';$('cgo').disabled=false;return}
   $('cres').innerHTML='<div class="note">Подбираю порядок объезда…</div>';await sleep(30);
   const rs=splitK(D,P,k,ret);gC.clearLayers();
-  let T=0,TC=0,TO=0,all=[[a.lat,a.lon]];const box=document.createElement('div');let txt=[];
+  let T=0,TT={kc:0,ko:0,kr:0},all=[[a.lat,a.lon]];const box=document.createElement('div');let txt=[];
   rs.forEach((r,bi)=>{const col=BR[bi%6];const ord=r.t.map(x=>SEL[x-1]);const seq=[0].concat(r.t).concat(ret?[0]:[]);
     const legs=[];for(let q=0;q<seq.length-1;q++)legs.push(D[seq[q]][seq[q+1]]);
-    const ob=ord.map(i=>isObl(i,ag));const lo=legs.map((l,j)=>(j>=1&&ob[j-1])||(j<ob.length&&ob[j]));
-    let km=0,kc=0,ko=0;legs.forEach((l,j)=>{km+=l;lo[j]?ko+=l:kc+=l});T+=km;TC+=kc;TO+=ko;
+    const ob=ord.map(i=>isObl(i,ag));const lo=legs.map((l,j)=>Math.max(j>=1?ob[j-1]:0,j<ob.length?ob[j]:0));
+    const kt=[0,0,0];let km=0;legs.forEach((l,j)=>{km+=l;kt[lo[j]]+=l});const kk={kc:kt[0],ko:kt[1],kr:kt[2]};T+=km;TT.kc+=kk.kc;TT.ko+=kk.ko;TT.kr+=kk.kr;
     const pts=seq.map(x=>P[x]);pts.forEach(p=>all.push(p));
     const straight=L.polyline(pts,{color:col,weight:3.5,opacity:.85,dashArray:bi===3?'8 6':null,interactive:false}).addTo(gC);
     ord.forEach((i,j)=>{const m=DATA.markets[i];L.marker([m.la,m.lo],{interactive:false,zIndexOffset:600,icon:L.divIcon({className:'',html:'<div class="num" style="background:'+col+'">'+(j+1)+'</div>',iconSize:[19,19],iconAnchor:[9,26]})}).addTo(gC)});
-    let chain=esc(ag);ord.forEach((i,j)=>{const m=DATA.markets[i];chain+=' →('+fmtKm(legs[j])+(lo[j]?' · др. тариф':'')+')→ '+esc(m.c)+' '+esc(m.n)});
-    if(ret)chain+=' →('+fmtKm(legs[legs.length-1])+(lo[lo.length-1]?' · др. тариф':'')+')→ '+esc(ag);
-    let h='<div class="br"><b><span class="dot" style="background:'+col+'"></span>'+(k>1?'Бригада '+(bi+1)+' — ':'')+ord.length+' маркетов — '+fmtKm(km)+' км (город '+fmtKm(kc)+', др. тариф '+fmtKm(ko)+')</b><details><summary>Цепочка</summary><div class="chain">'+chain+'</div></details>';
+    let chain=esc(ag);ord.forEach((i,j)=>{const m=DATA.markets[i];chain+=' →('+fmtKm(legs[j])+tl(lo[j])+')→ '+esc(m.c)+' '+esc(m.n)});
+    if(ret)chain+=' →('+fmtKm(legs[legs.length-1])+tl(lo[lo.length-1])+')→ '+esc(ag);
+    let h='<div class="br"><b><span class="dot" style="background:'+col+'"></span>'+(k>1?'Бригада '+(bi+1)+' — ':'')+ord.length+' маркетов — '+fmtKm(km)+' км ('+kmT(kk)+')</b><details><summary>Цепочка</summary><div class="chain">'+chain+'</div></details>';
     h+=navLinks(pts);
     h+='</div>';box.insertAdjacentHTML('beforeend',h);
-    txt.push((k>1?'Бригада '+(bi+1)+': ':'')+ord.length+' мк, '+fmtKm(km)+' км (город '+fmtKm(kc)+', др. тариф '+fmtKm(ko)+')\n'+chain.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"'));
+    txt.push((k>1?'Бригада '+(bi+1)+': ':'')+ord.length+' мк, '+fmtKm(km)+' км ('+kmT(kk)+')\n'+chain.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"'));
     osrmRoute(pts).then(rt=>{straight.setStyle({opacity:.2,weight:2,dashArray:'4 6'});L.polyline(rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:col,weight:5,opacity:.9,interactive:false}).addTo(gC)}).catch(()=>{});
   });
   const z=zapas(SEL.length);
-  const head='<div class="br" style="background:#f8fafc"><b>Итого: '+fmtKm(T)+' км</b> (город '+fmtKm(TC)+', др. тариф '+fmtKm(TO)+')<br>Запас: +'+z[0]+' км — '+z[1]+'<br><b>К оплате: '+fmtKm(T+z[0])+' км</b><div class="note" style="margin-top:4px">Старт: '+esc(ag)+(ret?', возврат в агентство':', без возврата')+' · '+k+' бр. · км по дорогам (OSRM / OpenStreetMap, без пробок)</div><button class="tg" id="ccopy" style="width:100%;margin-top:6px">Скопировать расчёт текстом</button></div>';
+  const head='<div class="br" style="background:#f8fafc"><b>Итого: '+fmtKm(T)+' км</b> ('+kmT(TT)+')<br>Запас: +'+z[0]+' км — '+z[1]+'<br><b>К оплате: '+fmtKm(T+z[0])+' км</b><div class="note" style="margin-top:4px">Старт: '+esc(ag)+(ret?', возврат в агентство':', без возврата')+' · '+k+' бр. · км по дорогам (OSRM / OpenStreetMap, без пробок)</div><button class="tg" id="ccopy" style="width:100%;margin-top:6px">Скопировать расчёт текстом</button></div>';
   $('cres').innerHTML=head;$('cres').appendChild(box);
-  CTXT='Свой маршрут — старт '+ag+(ret?', возврат в агентство':', без возврата')+', '+k+' бр., '+SEL.length+' маркетов\nИтого: '+fmtKm(T)+' км (город '+fmtKm(TC)+', др. тариф '+fmtKm(TO)+')\nЗапас: +'+z[0]+' км ('+z[1]+')\nК оплате: '+fmtKm(T+z[0])+' км\n\n'+txt.join('\n\n');
+  CTXT='Свой маршрут — старт '+ag+(ret?', возврат в агентство':', без возврата')+', '+k+' бр., '+SEL.length+' маркетов\nИтого: '+fmtKm(T)+' км ('+kmT(TT)+')\nЗапас: +'+z[0]+' км ('+z[1]+')\nК оплате: '+fmtKm(T+z[0])+' км\n\n'+txt.join('\n\n');
   $('ccopy').onclick=async()=>{try{await navigator.clipboard.writeText(CTXT);$('ccopy').textContent='Скопировано'}catch(e){window.prompt('Скопируйте:',CTXT)}setTimeout(()=>$('ccopy').textContent='Скопировать расчёт текстом',1500)};
   map.fitBounds(all,{padding:[40,40]});$('cgo').disabled=false}
 $('cpick').onclick=()=>{PICK=!PICK;$('cpick').className='tg'+(PICK?' on':'');$('cpick').textContent=PICK?'Выбор включён — нажимайте на маркеты (нажмите, чтобы выключить)':'Выбрать маркеты на карте';render()};
@@ -529,6 +536,7 @@ async function loadLive(){
     if(!DATA.variants[state.v].agents.includes(state.rag))state.rag='';
     SEL=[];$('cdl').innerHTML=DATA.markets.map(m=>'<option value="'+esc(m.c+' '+m.n)+'">').join('');
     liveMsg((DB?'🧪 ТЕСТОВАЯ база — изменения не влияют на рабочие данные · ':'')+'● Живые данные · обновлено '+esc(j.updated)+' · рабочий: '+(j.work_variant==='v2'?'Вариант 2':'Вариант 1'));
+    if(T3)$('legtar').innerHTML='Тариф считается от города агентства: <b>городской</b> — свой город, <b>областной</b> — своя область, <b>региональный</b> — другая область. Участок между двумя точками идёт по более дальнему тарифу; в цепочке отмечено «обл. тариф» / «рег. тариф».';
     allCounts();build();buildCAG();buildSV();drawSel();
     if(AM==='soon')renderSoon(false);else if(AM==='all')renderAll(false);else if(AM==='edit')renderEdit(false);else render();
     fillEdit();
